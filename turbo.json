@@ -35,18 +35,22 @@
     "server#dev": {
       "dependsOn": ["web#build"],
       "cache": false,
+      "passThroughEnv": ["DB_FILE_NAME"],
       "persistent": true
     },
     "db:push": {
       "cache": false,
+      "passThroughEnv": ["DB_FILE_NAME"],
       "persistent": true
     },
     "db:studio": {
       "cache": false,
+      "passThroughEnv": ["DB_FILE_NAME"],
       "persistent": true
     },
     "db:migrate": {
       "cache": false,
+      "passThroughEnv": ["DB_FILE_NAME"],
       "persistent": true
     },
     "db:generate": {

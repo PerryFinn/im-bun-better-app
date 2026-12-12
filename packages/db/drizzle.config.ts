@@ -1,22 +1,23 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import dotenv from "dotenv";
 import { defineConfig } from "drizzle-kit";
-import { dirname, join, resolve } from "pathe";
+import { resolve } from "pathe";
 import { DEFAULT_DB_FILE_NAME } from "./src/constants";
 
+const serverDir = fileURLToPath(new URL("../../apps/server/", import.meta.url));
+
 dotenv.config({
-  path: "../../apps/server/.env",
+  path: resolve(serverDir, ".env"),
 });
 
-const currentFileDir = dirname(fileURLToPath(import.meta.url));
-
-const projectRoot = resolve(currentFileDir, "..", "..");
-
-const devDBPath = join(projectRoot, "apps", "server", DEFAULT_DB_FILE_NAME);
+const dbPath = resolve(
+  serverDir,
+  process.env.DB_FILE_NAME || DEFAULT_DB_FILE_NAME
+);
 
 export default defineConfig({
   dbCredentials: {
-    url: process.env.DB_FILE_NAME || devDBPath,
+    url: pathToFileURL(dbPath).href,
   },
   dialect: "sqlite",
   out: "./db-migrations",

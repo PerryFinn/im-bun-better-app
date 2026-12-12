@@ -42,6 +42,10 @@ bun run dev:server
 DB_FILE_NAME=./local.db
 ```
 
+开发服务和 Drizzle Kit 都以 `apps/server` 为基准解析相对路径。上面的配置指向 `apps/server/local.db`。绝对路径直接指向指定文件。运行 `dev:server`、`db:migrate`、`db:push` 或 `db:studio` 时，命令行传入的 `DB_FILE_NAME` 优先于 `.env`。未配置时，Drizzle Kit 默认使用 `apps/server/local.db`，服务端的默认位置见第 1 节。
+
+如果之前在 `packages/db/local.db` 创建过数据库，工具不会自动搬迁或覆盖它。请先确认要使用的文件。要继续使用旧库，请将 `DB_FILE_NAME` 设为该文件的绝对路径。
+
 命令：
 
 ```bash
