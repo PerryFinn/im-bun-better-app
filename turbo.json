@@ -25,6 +25,13 @@
       "cache": false
     },
     "//#check": {},
+    "//#check:types:scripts": {
+      "inputs": [
+        "scripts/**/*.ts",
+        "tsconfig.json",
+        "packages/config/tsconfig.base.json"
+      ]
+    },
     "//#fix": {
       "cache": false
     },
