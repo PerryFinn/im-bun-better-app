@@ -29,6 +29,8 @@ Biome 与 Ultracite 分别固定为 2.6.4 和 8.1.0，使用已适配 Biome 2.6 
     VITE_SERVER_URL=http://localhost:12306
     ```
 
+    如果未设置 `VITE_SERVER_URL` 或值为空，页面会显示配置提示。修改后请重启前端开发服务，生产环境需重新构建前端。
+
     - 后端：基于 `apps/server/.env.example` 创建 `apps/server/.env`，至少建议配置：
 
     ```dotenv

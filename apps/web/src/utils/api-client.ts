@@ -59,10 +59,13 @@ export const queryClient = new QueryClient({
   }),
 });
 
-const serverUrl = import.meta.env.VITE_SERVER_URL;
+export const serverUrl = import.meta.env.VITE_SERVER_URL?.trim();
+const apiClient = serverUrl ? treaty<ApiApp>(serverUrl) : null;
 
-if (!serverUrl) {
-  throw new Error("缺少环境变量 VITE_SERVER_URL");
-}
+export const getApi = () => {
+  if (!apiClient) {
+    throw new Error("缺少环境变量 VITE_SERVER_URL");
+  }
 
-export const apiClient = treaty<ApiApp>(serverUrl);
+  return apiClient.api;
+};

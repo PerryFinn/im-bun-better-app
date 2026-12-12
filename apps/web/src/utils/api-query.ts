@@ -1,4 +1,4 @@
-import { apiClient, unwrapOrThrow } from "./api-client";
+import { getApi, unwrapOrThrow } from "./api-client";
 
 export const apiQueryKeys = {
   health: () => ["api", "health"] as const,
@@ -6,27 +6,27 @@ export const apiQueryKeys = {
 };
 
 export const healthQueryOptions = () => ({
-  queryFn: async () => unwrapOrThrow(await apiClient.api.health.get()),
+  queryFn: async () => unwrapOrThrow(await getApi().health.get()),
   queryKey: apiQueryKeys.health(),
 });
 
 export const todosQueryOptions = () => ({
-  queryFn: async () => unwrapOrThrow(await apiClient.api.todos.get()),
+  queryFn: async () => unwrapOrThrow(await getApi().todos.get()),
   queryKey: apiQueryKeys.todos(),
 });
 
 export const createTodoMutationFn = async (input: { text: string }) =>
-  unwrapOrThrow(await apiClient.api.todos.post(input));
+  unwrapOrThrow(await getApi().todos.post(input));
 
 export const toggleTodoMutationFn = async (input: {
   id: number;
   completed: boolean;
 }) =>
   unwrapOrThrow(
-    await apiClient.api.todos({ id: input.id }).patch({
+    await getApi().todos({ id: input.id }).patch({
       completed: input.completed,
     })
   );
 
 export const deleteTodoMutationFn = async (input: { id: number }) =>
-  unwrapOrThrow(await apiClient.api.todos({ id: input.id }).delete());
+  unwrapOrThrow(await getApi().todos({ id: input.id }).delete());
