@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "scripts": {
     "build": "bun run scripts/build.ts",
-    "check:types": "tsc -b",
+    "check:types": "tsc --noEmit",
     "clean:build": "rimraf dist build .tsbuildinfo",
     "clean:node_modules": "rimraf node_modules",
     "clean:turbo": "rimraf .turbo",

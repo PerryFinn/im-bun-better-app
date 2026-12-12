@@ -1,8 +1,7 @@
 {
   "extends": "@im-debug-better-app/config/tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
-    "outDir": "dist",
+    "noEmit": true,
     "paths": {
       "@/*": ["./src/*"]
     },
@@ -11,6 +10,8 @@
   },
   "include": [
     "src/**/*",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
     "package.json" // 显式包含 package.json
   ]
 }

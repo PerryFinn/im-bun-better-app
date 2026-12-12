@@ -22,6 +22,6 @@
     "strictNullChecks": true,
 
     "incremental": true,
-    "tsBuildInfoFile": "./.tsbuildinfo/tsconfig.tsbuildinfo"
+    "tsBuildInfoFile": "${configDir}/.tsbuildinfo/tsconfig.tsbuildinfo"
   }
 }
