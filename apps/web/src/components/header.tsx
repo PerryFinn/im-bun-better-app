@@ -12,7 +12,17 @@ export default function Header() {
       <div className="flex flex-row items-center justify-between px-2 py-1">
         <nav className="flex gap-4 text-lg">
           {links.map(({ to, label }) => (
-            <Link key={to} to={to}>
+            <Link
+              activeOptions={{ exact: true, includeSearch: false }}
+              activeProps={{
+                className: "underline decoration-2 underline-offset-4",
+              }}
+              inactiveProps={{
+                className: "text-muted-foreground hover:text-foreground",
+              }}
+              key={to}
+              to={to}
+            >
               {label}
             </Link>
           ))}
