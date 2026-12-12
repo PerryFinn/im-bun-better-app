@@ -1,13 +1,16 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { onlineManager, useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, Trash2 } from "lucide-react";
+import { Ellipsis, Trash2 } from "lucide-react";
 import {
   type ChangeEvent,
   type FormEvent,
+  memo,
   type ReactNode,
   useCallback,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +21,11 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { queryClient } from "@/utils/api-client";
 import {
+  apiQueryKeys,
   createTodoMutationFn,
   deleteTodoMutationFn,
   todosQueryOptions,
@@ -29,31 +36,53 @@ export const Route = createFileRoute("/todos")({
   component: TodosRoute,
 });
 
+const refreshTodos = () =>
+  queryClient.invalidateQueries({ queryKey: apiQueryKeys.todos() });
+
 type TodoItemProps = {
   completed: boolean;
   id: number;
-  onDelete: (id: number) => void;
-  onToggle: (id: number, completed: boolean) => void;
+  offline: boolean;
   text: string;
 };
 
-function TodoItem({ completed, id, onDelete, onToggle, text }: TodoItemProps) {
-  const handleDelete = useCallback(() => onDelete(id), [id, onDelete]);
+const TodoItem = memo(function TodoRow({
+  completed,
+  id,
+  offline,
+  text,
+}: TodoItemProps) {
+  const { isPending: toggling, mutate: toggleTodo } = useMutation({
+    mutationFn: toggleTodoMutationFn,
+    onError: () => toast.error("Couldn’t update this task. Try again."),
+    onSuccess: refreshTodos,
+  });
+  const { isPending: deleting, mutate: deleteTodo } = useMutation({
+    mutationFn: deleteTodoMutationFn,
+    onError: () => toast.error("Couldn’t delete this task. Try again."),
+    onSuccess: refreshTodos,
+  });
+  const pending = toggling || deleting;
+  const handleDelete = useCallback(() => deleteTodo({ id }), [deleteTodo, id]);
   const handleToggle = useCallback(
-    () => onToggle(id, completed),
-    [completed, id, onToggle]
+    () => toggleTodo({ completed: !completed, id }),
+    [completed, id, toggleTodo]
   );
 
   return (
-    <li className="flex items-center justify-between rounded-md border p-2">
-      <div className="flex items-center space-x-2">
+    <li
+      aria-busy={pending}
+      className="flex min-h-14 items-center justify-between gap-2 rounded-md border p-2"
+    >
+      <div className="flex min-w-0 items-center gap-2">
         <Checkbox
           checked={completed}
+          disabled={offline || pending}
           id={`todo-${id}`}
           onCheckedChange={handleToggle}
         />
         <label
-          className={completed ? "line-through" : ""}
+          className={cn("wrap-anywhere", completed && "line-through")}
           htmlFor={`todo-${id}`}
         >
           {text}
@@ -61,119 +90,120 @@ function TodoItem({ completed, id, onDelete, onToggle, text }: TodoItemProps) {
       </div>
       <Button
         aria-label="Delete todo"
+        disabled={offline || pending}
         onClick={handleDelete}
         size="icon"
         variant="ghost"
       >
-        <Trash2 className="h-4 w-4" />
+        {pending ? <Ellipsis /> : <Trash2 />}
       </Button>
     </li>
   );
-}
+});
 
 function TodosRoute() {
   const [newTodoText, setNewTodoText] = useState("");
-
-  const todos = useQuery(todosQueryOptions());
-  const createMutation = useMutation({
+  const online = useSyncExternalStore(onlineManager.subscribe, () =>
+    onlineManager.isOnline()
+  );
+  const {
+    data: todos,
+    isError,
+    isFetching,
+  } = useQuery({
+    ...todosQueryOptions(),
+    retry: false,
+  });
+  const { isPending: adding, mutate: createTodo } = useMutation({
     mutationFn: createTodoMutationFn,
+    onError: () => toast.error("Couldn’t add this task. Try again."),
     onSuccess: () => {
-      void todos.refetch();
       setNewTodoText("");
+      return refreshTodos();
     },
   });
-  const toggleMutation = useMutation({
-    mutationFn: toggleTodoMutationFn,
-    onSuccess: () => {
-      void todos.refetch();
-    },
-  });
-  const deleteMutation = useMutation({
-    mutationFn: deleteTodoMutationFn,
-    onSuccess: () => {
-      void todos.refetch();
-    },
-  });
+  const canAdd =
+    online && todos !== undefined && !adding && newTodoText.trim().length > 0;
 
   const handleAddTodo = useCallback(
     (event: FormEvent) => {
       event.preventDefault();
-      if (newTodoText.trim()) {
-        createMutation.mutate({ text: newTodoText });
+      if (canAdd) {
+        createTodo({ text: newTodoText });
       }
     },
-    [createMutation, newTodoText]
-  );
-  const handleDeleteTodo = useCallback(
-    (id: number) => deleteMutation.mutate({ id }),
-    [deleteMutation]
+    [canAdd, createTodo, newTodoText]
   );
   const handleNewTodoTextChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) =>
       setNewTodoText(event.target.value),
     []
   );
-  const handleToggleTodo = useCallback(
-    (id: number, completed: boolean) =>
-      toggleMutation.mutate({ completed: !completed, id }),
-    [toggleMutation]
-  );
+
+  let status: ReactNode = "Manage your tasks efficiently";
+  if (!online) {
+    status = "You’re offline. Reconnect to save.";
+  } else if (isError) {
+    status = (
+      <>
+        {todos ? "Couldn’t refresh tasks." : "Couldn’t load tasks."}{" "}
+        <Button
+          className="h-auto p-0 underline"
+          disabled={isFetching}
+          onClick={refreshTodos}
+          variant="link"
+        >
+          Retry
+        </Button>
+      </>
+    );
+  }
 
   let todoListContent: ReactNode;
-  if (todos.isLoading) {
+  if (isFetching && todos === undefined) {
     todoListContent = (
-      <div className="flex justify-center py-4">
-        <Loader2 className="h-6 w-6 animate-spin" />
+      <div
+        className="flex h-14 items-center gap-2 rounded-md border p-2"
+        role="status"
+      >
+        <span className="sr-only">Loading tasks…</span>
+        <Skeleton className="size-4 animate-none" />
+        <Skeleton className="h-4 w-1/2 animate-none" />
+        <Skeleton className="ml-auto size-9 animate-none" />
       </div>
     );
-  } else if (todos.data?.length === 0) {
+  } else if (todos?.length === 0 && online && !isError) {
     todoListContent = (
       <p className="py-4 text-center">No todos yet. Add one above!</p>
     );
-  } else {
+  } else if (todos?.length) {
     todoListContent = (
       <ul className="space-y-2">
-        {todos.data?.map((todo) => (
-          <TodoItem
-            completed={todo.completed}
-            id={todo.id}
-            key={todo.id}
-            onDelete={handleDeleteTodo}
-            onToggle={handleToggleTodo}
-            text={todo.text}
-          />
+        {todos.map((todo) => (
+          <TodoItem {...todo} key={todo.id} offline={!online} />
         ))}
       </ul>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-md py-10">
+    <div className="mx-auto w-full max-w-md min-w-0 py-10">
       <Card>
         <CardHeader>
           <CardTitle>Todo List</CardTitle>
-          <CardDescription>Manage your tasks efficiently</CardDescription>
+          <CardDescription role="status">{status}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form
-            className="mb-6 flex items-center space-x-2"
-            onSubmit={handleAddTodo}
-          >
+        <CardContent className="space-y-6">
+          <form className="flex items-center gap-2" onSubmit={handleAddTodo}>
             <Input
-              disabled={createMutation.isPending}
+              aria-label="New task"
               onChange={handleNewTodoTextChange}
               placeholder="Add a new task..."
+              readOnly={adding}
               value={newTodoText}
             />
-            <Button
-              disabled={createMutation.isPending || !newTodoText.trim()}
-              type="submit"
-            >
-              {createMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                "Add"
-              )}
+            <Button className="w-20 px-3" disabled={!canAdd} type="submit">
+              {adding ? "Adding…" : "Add"}
             </Button>
           </form>
 
