@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { serverTiming } from "@elysiajs/server-timing";
 import { createApiApp } from "@im-debug-better-app/api";
@@ -10,6 +9,7 @@ import { Elysia } from "elysia";
 import getPort from "get-port";
 import { resolve, sep } from "pathe";
 import { name as pkgName } from "../package.json";
+import { createApiCors } from "./cors";
 import { appLogger } from "./utils/logger";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -88,12 +88,7 @@ if (isDevelopment) {
 const app = new Elysia({ serve: { hostname: preferredHost } })
   .use(serverTiming({ enabled: isDevelopment }))
   .use(openapi())
-  .use(
-    cors({
-      methods: ["GET", "POST", "OPTIONS"],
-      origin: process.env.CORS_ORIGIN || "*",
-    })
-  )
+  .use(createApiCors(process.env.CORS_ORIGIN || "*"))
   .use(createApiApp({ db: databaseConnection.db }))
   .get("/", getWebIndex, {
     detail: { hide: true },
